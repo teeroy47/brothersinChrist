@@ -131,17 +131,17 @@ export default function PrivacySettingsPage() {
         <div
           className="card"
           style={{
-            borderLeft: "4px solid var(--accent)",
-            background: "linear-gradient(135deg, rgba(31, 122, 104, 0.05) 0%, rgba(197, 148, 50, 0.04) 100%)",
-            padding: 24,
+            background: "var(--surface)",
+            border: "1px solid var(--border)",
+            padding: 20,
           }}
         >
           <div className="space-between" style={{ flexWrap: "wrap", gap: 12 }}>
             <div className="row" style={{ gap: 12 }}>
-              <ShieldCheck size={28} style={{ color: "var(--accent)" }} />
+              <ShieldCheck size={24} strokeWidth={1.75} style={{ color: "var(--accent)", flexShrink: 0 }} />
               <div>
-                <strong style={{ fontSize: "1.05rem" }}>Your personal notes are private and encrypted</strong>
-                <p className="muted" style={{ margin: "4px 0 0", fontSize: "0.85rem" }}>
+                <strong style={{ fontSize: "1rem", fontWeight: 600 }}>Your personal notes are private and encrypted</strong>
+                <p className="muted" style={{ margin: "4px 0 0", fontSize: "0.86rem", maxWidth: "68ch" }}>
                   Personal struggles and reflection notes are encrypted before saving. Nobody in the brotherhood can read them unless you explicitly choose to share them.
                 </p>
               </div>
@@ -151,7 +151,7 @@ export default function PrivacySettingsPage() {
               style={{
                 color: "var(--accent)",
                 borderColor: "var(--accent)",
-                fontWeight: 700,
+                fontWeight: 600,
                 fontSize: "0.78rem",
               }}
             >
@@ -163,33 +163,30 @@ export default function PrivacySettingsPage() {
         {/* 1. Who Has Access */}
         <div className="section-flat stack" style={{ gap: 16 }}>
           <div className="space-between" style={{ borderBottom: "1px solid var(--border)", paddingBottom: 12 }}>
-            <div className="row" style={{ gap: 8 }}>
-              <Eye size={18} style={{ color: "var(--gold)" }} />
-              <h2 className="heading-md" style={{ margin: 0, fontSize: "1.15rem" }}>
-                Who can see your information
-              </h2>
-            </div>
+            <h2 className="heading-md" style={{ margin: 0 }}>
+              Who can see your information
+            </h2>
           </div>
 
           <p className="muted" style={{ fontSize: "0.88rem", margin: 0 }}>
-            Here is an overview of who currently has access to your activity:
+            Overview of who currently has access to your activity:
           </p>
 
           <div className="grid-2" style={{ gap: 16 }}>
             <div
               className="card stack-sm"
               style={{
-                padding: 18,
+                padding: 20,
                 background: "var(--surface)",
                 border: "1px solid var(--border)",
               }}
             >
               <div className="space-between">
-                <span className="eyebrow" style={{ color: "var(--gold)" }}>Accountability Partner</span>
-                <span className="pill" style={{ fontSize: "0.7rem", color: "var(--accent)" }}>Connected</span>
+                <span style={{ color: "var(--gold)", fontSize: "0.8rem", fontWeight: 600 }}>Accountability Partner</span>
+                <span className="pill" style={{ fontSize: "0.74rem", color: "var(--accent)" }}>Connected</span>
               </div>
-              <strong style={{ fontSize: "1rem" }}>Designated Partner</strong>
-              <p className="muted" style={{ fontSize: "0.82rem", margin: 0 }}>
+              <strong style={{ fontSize: "0.98rem", fontWeight: 600 }}>Designated Partner</strong>
+              <p className="muted" style={{ fontSize: "0.84rem", margin: 0 }}>
                 Can see your habit streaks, and only the notes you specifically set to share with your partner.
               </p>
             </div>
@@ -197,17 +194,17 @@ export default function PrivacySettingsPage() {
             <div
               className="card stack-sm"
               style={{
-                padding: 18,
+                padding: 20,
                 background: "var(--surface)",
                 border: "1px solid var(--border)",
               }}
             >
               <div className="space-between">
-                <span className="eyebrow" style={{ color: "var(--gold)" }}>Small Group Leader</span>
-                <span className="pill" style={{ fontSize: "0.7rem", color: "var(--accent)" }}>Support</span>
+                <span style={{ color: "var(--gold)", fontSize: "0.8rem", fontWeight: 600 }}>Small Group Leader</span>
+                <span className="pill" style={{ fontSize: "0.74rem", color: "var(--accent)" }}>Support</span>
               </div>
-              <strong style={{ fontSize: "1rem" }}>{currentUser?.groupName || "Group Leader"}</strong>
-              <p className="muted" style={{ fontSize: "0.82rem", margin: 0 }}>
+              <strong style={{ fontSize: "0.98rem", fontWeight: 600 }}>{currentUser?.groupName || "Group Leader"}</strong>
+              <p className="muted" style={{ fontSize: "0.84rem", margin: 0 }}>
                 Can see meeting attendance and general progress. Leaders cannot view your private notes unless you choose to share them, and any access is recorded.
               </p>
             </div>

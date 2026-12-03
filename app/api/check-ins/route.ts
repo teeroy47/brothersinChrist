@@ -4,6 +4,7 @@ import { db } from "@/src/lib/db";
 import { authorizeAndFilterCheckIn } from "@/src/lib/rbac/checkin-policy";
 import { getSessionUserFromRequest } from "@/src/lib/auth-session";
 import { encryptConfession } from "@/src/lib/crypto-fields";
+import { advanceJourneyStage, getSystemConfigMap } from "@/src/lib/system-config";
 
 /**
  * Handles creation and updates of check-ins with identity binding and AES-256-GCM encryption.
@@ -71,11 +72,31 @@ export async function POST(req: Request) {
       },
     });
 
-    // Update Growth Score in PostgreSQL
+    // Update Growth Score in PostgreSQL using configured SystemConfiguration weights & goals
+    const cfg = await getSystemConfigMap();
+    const wPrayer = Number(cfg["growth.weight.prayer"] ?? 25);
+    const wBible = Number(cfg["growth.weight.bible"] ?? 25);
+    const wAttendance = Number(cfg["growth.weight.attendance"] ?? 20);
+    const wServing = Number(cfg["growth.weight.serving"] ?? 15);
+    const wAccountability = Number(cfg["growth.weight.accountability"] ?? 15);
+    const prayerTarget = Math.max(1, Number(cfg["growth.weekly_prayer_target"] ?? 5));
+    const bibleTarget = Math.max(1, Number(cfg["growth.weekly_bible_target"] ?? 5));
+
+    const prayerRatio = Math.min(1, data.prayerDays / prayerTarget);
+    const bibleRatio = Math.min(1, data.bibleDays / bibleTarget);
+    const attendanceRatio = data.attendedMeeting ? 1 : 0;
+    const servingRatio = data.servingContribution?.trim() ? 1 : 0;
+    const accountabilityRatio = data.metAccountability ? 1 : 0;
+
+    const totalWeight = wPrayer + wBible + wAttendance + wServing + wAccountability || 100;
     const consistency = Math.round(
-      ((data.prayerDays + data.bibleDays) / 14) * 50 +
-        (data.attendedMeeting ? 25 : 0) +
-        (data.metAccountability ? 25 : 0)
+      ((prayerRatio * wPrayer +
+        bibleRatio * wBible +
+        attendanceRatio * wAttendance +
+        servingRatio * wServing +
+        accountabilityRatio * wAccountability) /
+        totalWeight) *
+        100
     );
 
     await db.growthScore.upsert({
@@ -85,6 +106,7 @@ export async function POST(req: Request) {
         prayerScore: data.prayerDays,
         bibleScore: data.bibleDays,
         attendanceScore: data.attendedMeeting ? 10 : 0,
+        servingScore: servingRatio ? 10 : 0,
         accountabilityScore: data.metAccountability ? 10 : 0,
         recentActivity: `Submitted check-in for ${data.weekLabel}.`,
       },
@@ -94,10 +116,15 @@ export async function POST(req: Request) {
         prayerScore: data.prayerDays,
         bibleScore: data.bibleDays,
         attendanceScore: data.attendedMeeting ? 10 : 0,
+        servingScore: servingRatio ? 10 : 0,
         accountabilityScore: data.metAccountability ? 10 : 0,
         recentActivity: `Submitted check-in for ${data.weekLabel}.`,
       },
     });
+
+    if (cfg["discipleship.auto_advance_journey_stages"] !== false) {
+      await advanceJourneyStage(sessionUser.id, 80, `Submitted weekly check-in (${data.weekLabel})`);
+    }
 
     return NextResponse.json({ success: true, checkIn: created }, { status: 201 });
   } catch (error) {
@@ -120,6 +147,7 @@ export async function GET(req: Request) {
 
     const { searchParams } = new URL(req.url);
     const targetUserId = searchParams.get("userId") || sessionUser.id;
+    const withConfig = searchParams.get("withConfig") === "1";
 
     // If requesting another user's check-ins, verify relationship first
     if (targetUserId !== sessionUser.id) {
@@ -162,6 +190,20 @@ export async function GET(req: Request) {
       if (filtered) {
         authorizedList.push(filtered);
       }
+    }
+
+    if (withConfig) {
+      const cfg = await getSystemConfigMap();
+      return NextResponse.json({
+        checkIns: authorizedList,
+        defaults: {
+          defaultStrugglesVisibility: String(
+            cfg["discipleship.default_struggles_visibility"] ?? "PRIVATE"
+          ),
+          allowLateCheckins: cfg["discipleship.allow_late_checkins"] !== false,
+          resetDay: String(cfg["discipleship.checkin_reset_day"] ?? "Sunday"),
+        },
+      });
     }
 
     return NextResponse.json(authorizedList);

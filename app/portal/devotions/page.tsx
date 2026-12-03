@@ -1,191 +1,294 @@
 "use client";
 
-import React, { useState } from "react";
-import {
-  BookOpen,
-  CheckCircle2,
-  Calendar,
-  Sparkles,
-  ChevronRight,
-  Flame,
-} from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { CheckCircle2, ChevronLeft, ChevronRight } from "lucide-react";
 import { PortalShell } from "@/src/components/portal/PortalShell";
 
-const DEVOTIONS = [
-  {
-    day: 1,
-    title: "The Beginning of Wisdom",
-    ref: "Proverbs 1:7",
-    scripture:
-      "The fear of the LORD is the beginning of knowledge; fools despise wisdom and instruction.",
-    reflection:
-      "True masculine strength does not originate in ego, status, or self-reliance. It begins when a man reverently bows his heart before the holy God of the universe. When you fear God, you fear nothing else in this world.",
-    prayer:
-      "Heavenly Father, break any pride or foolishness in my heart today. Teach me to walk in reverent awe of Your holiness, and give me a teachable spirit among my brothers. In Jesus' name, Amen.",
-  },
-  {
-    day: 2,
-    title: "Guarding the Springs of Life",
-    ref: "Proverbs 4:23",
-    scripture:
-      "Keep your heart with all vigilance, for from it flow the springs of life.",
-    reflection:
-      "A fortress is not conquered from without until its gates are breached from within. A kingdom man must set a guard over his eyes, thoughts, and affections. What you tolerate in private will eventually dominate you in public.",
-    prayer:
-      "Lord, help me stand as an alert watchman over my soul. Purify what I look at, what I listen to, and what I desire. Let my life be an unpolluted spring that blesses my family and brotherhood. Amen.",
-  },
-  {
-    day: 3,
-    title: "Trusting Beyond Understanding",
-    ref: "Proverbs 3:5-6",
-    scripture:
-      "Trust in the LORD with all your heart, and do not lean on your own understanding. In all your ways acknowledge him, and he will make straight your paths.",
-    reflection:
-      "Men love control and calculations. But God calls kingdom men to absolute trust. Surrendering your plans to Christ is not weakness; it is placing your life in the only hands capable of leading you into eternal victory.",
-    prayer:
-      "Father, I yield control to You. When circumstances are unclear and my understanding fails, strengthen my faith to trust Your sovereign wisdom. Order my steps today. Amen.",
-  },
-];
+interface DevotionEntry {
+  id: string;
+  dayNumber: number;
+  title: string;
+  scriptureReference: string;
+  passageText: string;
+  reflection: string;
+  prayerFocus: string;
+}
+
+interface ReadingPlanData {
+  id: string;
+  title: string;
+  description: string;
+  devotions: DevotionEntry[];
+}
 
 export default function MemberDevotionsPage() {
-  const [selectedDay, setSelectedDay] = useState(1);
-  const [completedDays, setCompletedDays] = useState<number[]>([1]);
+  const [plan, setPlan] = useState<ReadingPlanData | null>(null);
+  const [selectedDay, setSelectedDay] = useState<number>(1);
+  const [completedIds, setCompletedIds] = useState<string[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [toggling, setToggling] = useState(false);
 
-  const activeDevotion = DEVOTIONS.find((d) => d.day === selectedDay) ?? DEVOTIONS[0];
-  const isCompleted = completedDays.includes(selectedDay);
+  useEffect(() => {
+    let active = true;
+    fetch("/api/devotions")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data) return;
+        setPlan(data.activePlan ?? null);
+        setCompletedIds(data.completedDevotionIds ?? []);
+        const firstDay = data.activePlan?.devotions?.[0]?.dayNumber ?? 1;
+        setSelectedDay(firstDay);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  const toggleComplete = (day: number) => {
-    setCompletedDays((prev) =>
-      prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day]
-    );
+  const devotions = plan?.devotions ?? [];
+  const activeIndex = devotions.findIndex((d) => d.dayNumber === selectedDay);
+  const activeDevotion = devotions[activeIndex] ?? devotions[0] ?? null;
+  const isCompleted = activeDevotion ? completedIds.includes(activeDevotion.id) : false;
+
+  const toggleComplete = async (devotionId: string) => {
+    setToggling(true);
+    try {
+      const res = await fetch("/api/devotions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "toggle_complete", devotionId }),
+      });
+      if (res.ok) {
+        const result = await res.json();
+        setCompletedIds((prev) =>
+          result.completed ? [...prev, devotionId] : prev.filter((id) => id !== devotionId)
+        );
+      }
+    } finally {
+      setToggling(false);
+    }
   };
 
   return (
     <PortalShell
       title="Scripture & Daily Devotion"
-      subtitle="Daily bread for spiritual formation, anchored in Proverbs and kingdom wisdom."
+      subtitle={plan?.description ?? "Daily bread for spiritual formation, anchored in Scripture"}
     >
-      <div className="grid-2" style={{ alignItems: "start", gap: 24 }}>
-        {/* ------------------------------------------------------------------ */}
-        {/* Left Col: Active Devotion Reader (Flat Section)                     */}
-        {/* ------------------------------------------------------------------ */}
-        <div className="stack" style={{ gap: 20 }}>
-          <div className="section-flat-dark stack">
-            {/* Header & Tag */}
-            <div className="space-between" style={{ borderBottom: "1px solid rgba(255,255,255,0.12)", paddingBottom: 14 }}>
-              <span className="data-label" style={{ color: "var(--gold)" }}>
-                Day {activeDevotion.day} · Proverbs Reading Track
-              </span>
-              <span className="pill pill-dark" style={{ fontSize: "0.75rem", minHeight: 28, padding: "2px 10px", color: "var(--gold)" }}>
-                {activeDevotion.ref}
-              </span>
-            </div>
-
-            {/* Scripture Callout */}
-            <div className="scripture-lockup" style={{ margin: "4px 0" }}>
-              <span className="data-label" style={{ color: "#5b4610" }}>
-                The Word of the Lord
-              </span>
-              <blockquote style={{ fontSize: "1.15rem", fontWeight: 700, margin: "8px 0", color: "#17202f", lineHeight: 1.5 }}>
-                "{activeDevotion.scripture}"
-              </blockquote>
-              <span className="muted" style={{ fontSize: "0.82rem", fontWeight: 700 }}>
-                — {activeDevotion.ref}
-              </span>
-            </div>
-
-            {/* Theological Reflection */}
-            <div className="stack-sm">
-              <span className="data-label" style={{ color: "var(--gold)" }}>
-                Kingdom Reflection
-              </span>
-              <p style={{ color: "rgba(255,255,255,0.85)", lineHeight: 1.65, fontSize: "0.95rem", margin: 0 }}>
-                {activeDevotion.reflection}
-              </p>
-            </div>
-
-            {/* Prayer Focus */}
-            <div className="stack-sm" style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: "12px", color: "#fff", padding: 16 }}>
-              <div className="row" style={{ gap: 6 }}>
-                <Flame size={14} style={{ color: "var(--gold)" }} />
-                <span className="data-label" style={{ color: "var(--gold)" }}>Brotherhood Prayer Focus</span>
-              </div>
-              <p style={{ fontStyle: "italic", margin: 0, fontSize: "0.92rem", lineHeight: 1.6, color: "rgba(255,255,255,0.9)" }}>
-                "{activeDevotion.prayer}"
-              </p>
-            </div>
-
-            {/* Complete Action */}
-            <div className="space-between" style={{ paddingTop: 14, borderTop: "1px solid rgba(255,255,255,0.12)" }}>
-              <span style={{ fontSize: "0.82rem", color: "rgba(255,255,255,0.6)" }}>
-                {isCompleted ? "Completed for today" : "Ready to mark completed"}
-              </span>
-              <button
-                type="button"
-                onClick={() => toggleComplete(selectedDay)}
-                className="button"
-                style={{
-                  background: isCompleted ? "var(--accent)" : "var(--gold)",
-                  color: isCompleted ? "#fff" : "#000",
-                  fontWeight: 800,
-                  padding: "8px 18px",
-                }}
-              >
-                <CheckCircle2 size={16} style={{ marginRight: 6 }} />
-                <span>{isCompleted ? "Reading Completed" : "Mark as Completed"}</span>
-              </button>
-            </div>
-          </div>
+      {loading ? (
+        <p className="muted">Loading reading plan...</p>
+      ) : !plan || devotions.length === 0 ? (
+        <div className="card stack" style={{ padding: 28, maxWidth: 640 }}>
+          <h2 className="heading-md" style={{ margin: 0 }}>No Devotions Published Yet</h2>
+          <p className="muted" style={{ margin: 0 }}>
+            Fellowship leaders have not published a reading plan yet. Check back soon.
+          </p>
         </div>
-
-        {/* ------------------------------------------------------------------ */}
-        {/* Right Col: Plan Index & Tracker (Flat Section Container)           */}
-        {/* ------------------------------------------------------------------ */}
-        <div className="stack" style={{ gap: 20 }}>
-          <div className="section-flat stack">
-            <div className="row" style={{ gap: 8, borderBottom: "1px solid var(--border)", paddingBottom: 12 }}>
-              <BookOpen size={18} style={{ color: "var(--gold)" }} />
-              <h3 className="heading-md" style={{ margin: 0, fontSize: "1.1rem" }}>Proverbs 30-Day Track</h3>
+      ) : (
+        <div className="stack" style={{ gap: 24, maxWidth: 820 }}>
+          {/* Top Track Strip */}
+          <section
+            className="section-flat stack"
+            style={{ gap: 12, paddingBottom: 16, borderBottom: "1px solid var(--border)" }}
+          >
+            <div className="space-between" style={{ flexWrap: "wrap", gap: 8 }}>
+              <span style={{ fontWeight: 600, fontSize: "0.92rem" }}>
+                {plan.title}
+              </span>
+              <span
+                className="muted"
+                style={{ fontSize: "0.82rem", fontVariantNumeric: "tabular-nums" }}
+              >
+                {completedIds.filter((id) => devotions.some((d) => d.id === id)).length} of {devotions.length} days completed
+              </span>
             </div>
 
-            <div className="stack-sm" style={{ gap: 10 }}>
-              {DEVOTIONS.map((dev) => {
-                const isSelected = dev.day === selectedDay;
-                const isDone = completedDays.includes(dev.day);
-
+            <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+              {devotions.map((dev) => {
+                const isSelected = dev.dayNumber === selectedDay;
+                const isDone = completedIds.includes(dev.id);
                 return (
                   <button
-                    key={dev.day}
+                    key={dev.id}
                     type="button"
-                    onClick={() => setSelectedDay(dev.day)}
-                    className="card stack-sm"
+                    onClick={() => setSelectedDay(dev.dayNumber)}
+                    className={isSelected ? "button" : "button-secondary"}
                     style={{
-                      cursor: "pointer",
-                      textAlign: "left",
-                      padding: 12,
-                      border: isSelected ? "2px solid var(--gold)" : "1px solid var(--border)",
-                      background: isSelected ? "var(--surface)" : "var(--surface-muted)",
-                      borderRadius: "var(--radius-sm)",
+                      padding: "8px 16px",
+                      minHeight: 38,
+                      fontSize: "0.84rem",
+                      fontWeight: 600,
+                      background: isSelected ? "var(--gold)" : undefined,
+                      color: isSelected ? "#000" : undefined,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 8,
                     }}
                   >
-                    <div className="space-between">
-                      <div>
-                        <span className="eyebrow" style={{ color: "var(--gold)", fontSize: "0.68rem" }}>
-                          Day {dev.day} · {dev.ref}
-                        </span>
-                        <strong style={{ fontSize: "0.88rem", display: "block", marginTop: 2 }}>
-                          {dev.title}
-                        </strong>
-                      </div>
-                      {isDone && <CheckCircle2 size={18} style={{ color: "var(--accent)", flexShrink: 0 }} />}
-                    </div>
+                    <span>Day {dev.dayNumber}</span>
+                    <span style={{ opacity: isSelected ? 0.85 : 0.7, fontWeight: 400 }}>
+                      · {dev.scriptureReference}
+                    </span>
+                    {isDone && (
+                      <CheckCircle2
+                        size={15}
+                        strokeWidth={1.75}
+                        style={{ color: isSelected ? "#000" : "var(--accent)" }}
+                      />
+                    )}
                   </button>
                 );
               })}
             </div>
-          </div>
+          </section>
+
+          {/* Focused Editorial Reader */}
+          {activeDevotion && (
+            <article className="section-flat-dark stack" style={{ gap: 24, padding: 28 }}>
+              <div
+                className="space-between"
+                style={{ borderBottom: "1px solid rgba(255,255,255,0.12)", paddingBottom: 16, flexWrap: "wrap", gap: 12 }}
+              >
+                <div className="stack-sm" style={{ gap: 4 }}>
+                  <span style={{ color: "var(--gold)", fontSize: "0.84rem", fontWeight: 600 }}>
+                    Day {activeDevotion.dayNumber} · {activeDevotion.scriptureReference}
+                  </span>
+                  <h2 className="heading-lg" style={{ color: "#ffffff", margin: 0 }}>
+                    {activeDevotion.title}
+                  </h2>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={toggling}
+                  onClick={() => toggleComplete(activeDevotion.id)}
+                  className="button"
+                  style={{
+                    background: isCompleted ? "var(--accent)" : "var(--gold)",
+                    color: isCompleted ? "#fff" : "#000",
+                    fontWeight: 600,
+                    padding: "8px 16px",
+                  }}
+                >
+                  <CheckCircle2 size={16} strokeWidth={1.75} style={{ marginRight: 6 }} />
+                  <span>{isCompleted ? "Completed" : "Mark as Completed"}</span>
+                </button>
+              </div>
+
+              <div className="scripture-lockup" style={{ margin: 0 }}>
+                <blockquote
+                  style={{
+                    fontSize: "1.15rem",
+                    fontWeight: 600,
+                    margin: "0 0 8px",
+                    color: "#17202f",
+                    lineHeight: 1.6,
+                    maxWidth: "62ch",
+                  }}
+                >
+                  &ldquo;{activeDevotion.passageText}&rdquo;
+                </blockquote>
+                <span className="muted" style={{ fontSize: "0.84rem", fontWeight: 600 }}>
+                  {activeDevotion.scriptureReference}
+                </span>
+              </div>
+
+              <div className="stack-sm" style={{ gap: 8 }}>
+                <h3 style={{ color: "var(--gold)", fontSize: "0.9rem", fontWeight: 600, margin: 0 }}>
+                  Reflection
+                </h3>
+                <p
+                  style={{
+                    color: "rgba(255,255,255,0.88)",
+                    lineHeight: 1.7,
+                    fontSize: "0.98rem",
+                    margin: 0,
+                    maxWidth: "65ch",
+                  }}
+                >
+                  {activeDevotion.reflection}
+                </p>
+              </div>
+
+              <div
+                className="stack-sm"
+                style={{
+                  background: "rgba(255,255,255,0.06)",
+                  border: "1px solid rgba(255,255,255,0.12)",
+                  borderRadius: "12px",
+                  color: "#fff",
+                  padding: 20,
+                  gap: 8,
+                }}
+              >
+                <h3 style={{ color: "var(--gold)", fontSize: "0.9rem", fontWeight: 600, margin: 0 }}>
+                  Prayer
+                </h3>
+                <p
+                  style={{
+                    margin: 0,
+                    fontSize: "0.94rem",
+                    lineHeight: 1.65,
+                    color: "rgba(255,255,255,0.9)",
+                    maxWidth: "65ch",
+                  }}
+                >
+                  &ldquo;{activeDevotion.prayerFocus}&rdquo;
+                </p>
+              </div>
+
+              {/* Reader Day Navigation */}
+              <div
+                className="space-between"
+                style={{ paddingTop: 16, borderTop: "1px solid rgba(255,255,255,0.12)" }}
+              >
+                <button
+                  type="button"
+                  disabled={activeIndex <= 0}
+                  onClick={() => activeIndex > 0 && setSelectedDay(devotions[activeIndex - 1].dayNumber)}
+                  className="button-secondary"
+                  style={{
+                    background: "rgba(255,255,255,0.08)",
+                    color: "#fff",
+                    borderColor: "rgba(255,255,255,0.18)",
+                    opacity: activeIndex <= 0 ? 0.4 : 1,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 6,
+                  }}
+                >
+                  <ChevronLeft size={16} strokeWidth={1.75} />
+                  <span>Previous day</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={activeIndex >= devotions.length - 1}
+                  onClick={() =>
+                    activeIndex < devotions.length - 1 &&
+                    setSelectedDay(devotions[activeIndex + 1].dayNumber)
+                  }
+                  className="button-secondary"
+                  style={{
+                    background: "rgba(255,255,255,0.08)",
+                    color: "#fff",
+                    borderColor: "rgba(255,255,255,0.18)",
+                    opacity: activeIndex >= devotions.length - 1 ? 0.4 : 1,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 6,
+                  }}
+                >
+                  <span>Next day</span>
+                  <ChevronRight size={16} strokeWidth={1.75} />
+                </button>
+              </div>
+            </article>
+          )}
         </div>
-      </div>
+      )}
     </PortalShell>
   );
 }

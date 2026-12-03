@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/src/lib/db";
 import { hashPassword } from "@/src/lib/auth-server";
 import { setSessionCookie } from "@/src/lib/auth-session";
+import { getSystemConfigMap } from "@/src/lib/system-config";
 
 /**
  * Public self-registration endpoint.
@@ -10,6 +11,15 @@ import { setSessionCookie } from "@/src/lib/auth-session";
  */
 export async function POST(req: Request) {
   try {
+    const cfg = await getSystemConfigMap();
+    const registrationMode = String(cfg["security.registration_mode"] ?? "OPEN_SIGNUP");
+    if (registrationMode === "INVITE_ONLY") {
+      return NextResponse.json(
+        { error: "Joining is currently by invitation only. Please contact a fellowship leader." },
+        { status: 403 }
+      );
+    }
+
     const { fullName, email, password, phone, city, church } = await req.json();
 
     if (!fullName || !email || !password) {
@@ -51,6 +61,9 @@ export async function POST(req: Request) {
     const firstName = trimmedName.split(" ")[0] || trimmedName;
     const hashedPassword = hashPassword(String(password));
 
+    const initialStageId = registrationMode === "LEADER_APPROVAL" ? 10 : 30;
+    const sessionDays = Number(cfg["security.session_timeout_days"]) || 7;
+
     // Create user with profile and growth score
     const newUser = await db.user.create({
       data: {
@@ -58,6 +71,17 @@ export async function POST(req: Request) {
         passwordHash: hashedPassword,
         roleId,
         currentLevelId,
+        journeyStageId: initialStageId,
+        joinedAt: initialStageId >= 30 ? new Date() : null,
+        journeyStageHistory: {
+          create: {
+            stageId: initialStageId,
+            notes:
+              registrationMode === "LEADER_APPROVAL"
+                ? "Registered and awaiting leader approval"
+                : "Self-registered and joined brotherhood",
+          },
+        },
         profile: {
           create: {
             fullName: trimmedName,
@@ -105,7 +129,7 @@ export async function POST(req: Request) {
 
     const res = NextResponse.json({ user: sessionUser }, { status: 201 });
     // Issue HTTP-only, Secure, SameSite=Lax session cookie (ASVS v5.0.0-7.1.1)
-    setSessionCookie(res, sessionUser);
+    setSessionCookie(res, sessionUser, sessionDays);
     return res;
   } catch (error) {
     console.error("Sign-up failed (telemetry redacted)");

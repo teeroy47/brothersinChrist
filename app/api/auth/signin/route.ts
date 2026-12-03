@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/src/lib/db";
 import { verifyPassword } from "@/src/lib/auth-server";
 import { setSessionCookie } from "@/src/lib/auth-session";
+import { getSystemConfigMap } from "@/src/lib/system-config";
 
 /**
  * Hardened sign-in handler.
@@ -62,9 +63,12 @@ export async function POST(req: Request) {
       consistencyScore: user.growthScore?.overallConsistency ?? 100,
     };
 
+    const cfg = await getSystemConfigMap();
+    const sessionDays = Number(cfg["security.session_timeout_days"]) || 7;
+
     const res = NextResponse.json({ user: sessionUser });
     // Issue HTTP-only, Secure, SameSite=Lax cookie (ASVS v5.0.0-7.1.1)
-    setSessionCookie(res, sessionUser);
+    setSessionCookie(res, sessionUser, sessionDays);
     return res;
   } catch {
     console.error("Sign-in attempt failed (telemetry redacted)");

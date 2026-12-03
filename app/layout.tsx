@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import type { Metadata, Viewport } from "next";
 
 import "@/app/globals.css";
-import { SessionProvider } from "@/components/session-provider";
 import { withBasePath } from "@/lib/paths";
 
 export const metadata: Metadata = {
@@ -26,9 +25,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body suppressHydrationWarning>
-        <SessionProvider>{children}</SessionProvider>
-      </body>
+      <body suppressHydrationWarning>{children}</body>
     </html>
   );
 }

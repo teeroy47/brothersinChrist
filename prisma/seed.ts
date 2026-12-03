@@ -227,7 +227,7 @@ async function main() {
   });
 
   console.log("✅ Database reset complete!");
-  console.log(`👑 Super Admin created: ${superAdmin.email} (Password: admin1234)`);
+  console.log(`👑 Super Admin created: ${superAdmin.email} (Password: ${superAdminPassword})`);
   console.log(`📚 Formation Levels created: 5 (Level 1 to Level 5)`);
   console.log("👥 All other users must now sign up (/signup) or be created by the Super Admin.");
 }

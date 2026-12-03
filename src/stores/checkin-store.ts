@@ -16,6 +16,28 @@ export interface CheckInFormData {
   flagsVisibility: VisibilityTier;
 }
 
+/**
+ * Automatically derives pastoral concern flags from weekly check-in responses.
+ */
+export function deriveAutoFlags(data: CheckInFormData): string[] {
+  const autoFlags: string[] = [];
+
+  if (data.prayerDays < 4 || data.bibleDays < 4) {
+    autoFlags.push("God Pillar Slipping");
+  }
+  if (!data.attendedMeeting) {
+    autoFlags.push("Missed Gathering");
+  }
+  if (!data.metAccountability) {
+    autoFlags.push("Isolated from Partner");
+  }
+  if (data.strugglesAndNeeds.trim().length > 15) {
+    autoFlags.push("Needs Encouragement");
+  }
+
+  return Array.from(new Set([...autoFlags, ...data.flags]));
+}
+
 const initialForm: CheckInFormData = {
   prayerDays: 5,
   bibleDays: 4,

@@ -22,6 +22,7 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const isAdmin = sessionUser.role === "ADMIN";
     const isLeaderOrAdmin = ["ADMIN", "GROUP_LEADER", "LEVEL_LEADER"].includes(sessionUser.role);
 
     const users = await db.user.findMany({
@@ -29,9 +30,18 @@ export async function GET(req: Request) {
         role: true,
         profile: true,
         currentLevel: true,
+        journeyStage: true,
         growthScore: true,
         memberships: {
           include: { group: true },
+        },
+        partnersAsUser1: {
+          where: { status: "active" },
+          include: { user2: { include: { profile: true } } },
+        },
+        partnersAsUser2: {
+          where: { status: "active" },
+          include: { user1: { include: { profile: true } } },
         },
       },
       orderBy: { createdAt: "desc" },
@@ -49,16 +59,34 @@ export async function GET(req: Request) {
         };
       }
 
-      // Leaders receive operational oversight fields, but NOT private testimonies or phone/city
+      const activePartner =
+        u.partnersAsUser1[0]?.user2 ?? u.partnersAsUser2[0]?.user1 ?? null;
+
+      // Leaders receive operational oversight fields; Admins also receive editable profile fields
       return {
         id: u.id,
         email: u.email,
         name: u.profile?.fullName ?? u.email,
         firstName: u.profile?.firstName ?? "Brother",
         role: u.role.code,
+        roleId: u.roleId,
+        roleLabel: u.role.label,
         levelNumber: u.currentLevel?.levelNumber ?? 1,
         levelTitle: u.currentLevel?.title ?? "Level 1",
+        journeyStageId: u.journeyStageId,
+        journeyStageLabel: u.journeyStage.label,
+        groupId: u.memberships[0]?.groupId ?? null,
         groupName: u.memberships[0]?.group?.name ?? "Unassigned",
+        partnerId: activePartner?.id ?? null,
+        partnerName: activePartner?.profile?.fullName ?? null,
+        ...(isAdmin
+          ? {
+              phone: u.profile?.phone ?? "",
+              city: u.profile?.city ?? "",
+              church: u.profile?.church ?? "",
+              occupation: u.profile?.occupation ?? "",
+            }
+          : {}),
         consistencyScore: u.growthScore?.overallConsistency ?? 100,
         createdAt: u.createdAt,
       };

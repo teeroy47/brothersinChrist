@@ -140,6 +140,8 @@ model User {
   consents                 UserConsent[]
   reportsFiled             AbuseReport[]          @relation("ReporterAbuse")
   reportsAgainst           AbuseReport[]          @relation("ReportedAbuse")
+  devotionCompletions      DevotionCompletion[]
+  circlePrayers            CirclePrayerRequest[]
 
   @@index([journeyStageId])
   @@map("users")
@@ -210,10 +212,11 @@ model DailyPractice {
   userId       String   @db.Uuid
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   practiceDate DateTime @db.Date
-  prayed       Boolean  @default(false)
-  readBible    Boolean  @default(false)
-  notes        String?  @db.Text
-  createdAt    DateTime @default(now())
+  prayed          Boolean  @default(false)
+  readBible       Boolean  @default(false)
+  completedHabits String[] @default([])
+  notes           String?  @db.Text
+  createdAt       DateTime @default(now())
 
   @@unique([userId, practiceDate])
   @@index([practiceDate])
@@ -257,6 +260,7 @@ model ReadingPlan {
   title       String
   description String      @db.Text
   daysTotal   Int         @default(30)
+  isActive    Boolean     @default(false)
   devotions   Devotion[]
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
@@ -265,20 +269,33 @@ model ReadingPlan {
 }
 
 model Devotion {
-  id                  String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  planId              String      @db.Uuid
-  plan                ReadingPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  id                  String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  planId              String               @db.Uuid
+  plan                ReadingPlan          @relation(fields: [planId], references: [id], onDelete: Cascade)
   dayNumber           Int
   title               String
   scriptureReference  String
-  passageText         String      @db.Text
-  reflection          String      @db.Text
-  prayerFocus         String      @db.Text
-  createdAt           DateTime    @default(now())
-  updatedAt           DateTime    @updatedAt
+  passageText         String               @db.Text
+  reflection          String               @db.Text
+  prayerFocus         String               @db.Text
+  completions         DevotionCompletion[]
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
 
   @@unique([planId, dayNumber])
   @@map("devotions")
+}
+
+model DevotionCompletion {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String   @db.Uuid
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  devotionId  String   @db.Uuid
+  devotion    Devotion @relation(fields: [devotionId], references: [id], onDelete: Cascade)
+  completedAt DateTime @default(now())
+
+  @@unique([userId, devotionId])
+  @@map("devotion_completions")
 }
 
 // -----------------------------------------------------------------------------
@@ -286,19 +303,38 @@ model Devotion {
 // -----------------------------------------------------------------------------
 
 model Group {
-  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id              String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name            String
-  summary         String        @db.Text
-  leaderId        String        @db.Uuid
-  leader          User          @relation("GroupLeader", fields: [leaderId], references: [id])
+  summary         String                @db.Text
+  leaderId        String                @db.Uuid
+  leader          User                  @relation("GroupLeader", fields: [leaderId], references: [id])
+  meetingSchedule String?
+  location        String?
   nextMeeting     DateTime?
-  prayerRequests  String[]      @default([])
-  encouragements  String[]      @default([])
+  prayerRequests  String[]              @default([])
+  encouragements  String[]              @default([])
   members         GroupMember[]
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  prayers         CirclePrayerRequest[]
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
 
   @@map("groups")
+}
+
+model CirclePrayerRequest {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  groupId     String   @db.Uuid
+  group       Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  authorId    String   @db.Uuid
+  author      User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  request     String   @db.Text
+  prayedByIds String[] @default([])
+  isHidden    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([groupId])
+  @@map("circle_prayer_requests")
 }
 
 model GroupMember {
@@ -489,5 +525,26 @@ model DataAccessAuditLog {
 
   @@index([targetUserId])
   @@map("data_access_audit_logs")
+}
+
+// -----------------------------------------------------------------------------
+// 8. System Administration & Configuration
+// -----------------------------------------------------------------------------
+
+model SystemConfiguration {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  key         String   @unique
+  category    String   // "GROWTH", "DISCIPLESHIP", "PRIVACY", "SECURITY"
+  label       String
+  description String   @db.Text
+  value       Json
+  valueType   String   // "NUMBER" | "BOOLEAN" | "STRING" | "SELECT"
+  options     String[] @default([])
+  updatedBy   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([category])
+  @@map("system_configurations")
 }
 

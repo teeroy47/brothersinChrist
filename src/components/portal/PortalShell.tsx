@@ -94,8 +94,11 @@ export function PortalShell({ children, title, subtitle }: PortalShellProps) {
           {/* Oversight / Leadership Link — leaders and admins only */}
           {isLeader() && (
             <div style={{ marginTop: 16, paddingTop: 16, borderTop: "1px solid var(--border)" }}>
-              <span className="eyebrow" style={{ padding: "0 14px 8px", display: "block", fontSize: "0.7rem" }}>
-                Oversight
+              <span
+                className="muted"
+                style={{ padding: "0 14px 8px", display: "block", fontSize: "0.75rem", fontWeight: 600 }}
+              >
+                Leadership
               </span>
               <Link
                 href="/leadership/overview"
@@ -103,9 +106,9 @@ export function PortalShell({ children, title, subtitle }: PortalShellProps) {
                 data-active={pathname.startsWith("/leadership") || undefined}
               >
                 <span className="nav-link-icon" aria-hidden="true">
-                  <ShieldCheck size={18} strokeWidth={2} />
+                  <ShieldCheck size={18} strokeWidth={1.75} />
                 </span>
-                <span className="nav-link-label">Leader Portal</span>
+                <span className="nav-link-label">Leader Console</span>
               </Link>
             </div>
           )}
@@ -139,7 +142,9 @@ export function PortalShell({ children, title, subtitle }: PortalShellProps) {
             <div className="space-between" style={{ alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
               <div>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-                  <span className="eyebrow" style={{ color: "var(--gold)" }}>Member Portal</span>
+                  <span className="muted" style={{ fontSize: "0.8rem", fontWeight: 600, color: "var(--gold)" }}>
+                    Member Portal
+                  </span>
                   <span className="muted" style={{ fontSize: "0.8rem" }}>·</span>
                   <span className="muted" style={{ fontSize: "0.8rem" }}>{currentUser.groupName}</span>
                 </div>

@@ -1,11 +1,36 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { db } from "@/src/lib/db";
 import { getSessionUserFromRequest } from "@/src/lib/auth-session";
 
-/**
- * In-context Community Safety & Abuse Reporting (W3C §2.9, ASVS v5.0.0-2.1.1).
- * Allows brothers to confidentially flag harassment or concerning messages to safeguarding ministers.
- */
+const UpdateReportSchema = z.object({
+  id: z.string().uuid(),
+  status: z.enum(["PENDING", "UNDER_REVIEW", "RESOLVED", "DISMISSED"]),
+  resolutionNotes: z.string().trim().max(2000).optional(),
+});
+
+export async function GET(req: Request) {
+  try {
+    const sessionUser = await getSessionUserFromRequest(req);
+    if (!sessionUser || !["ADMIN", "LEVEL_LEADER"].includes(sessionUser.role)) {
+      return NextResponse.json({ error: "Safeguarding access required." }, { status: 403 });
+    }
+
+    const reports = await db.abuseReport.findMany({
+      include: {
+        reporter: { include: { profile: true } },
+        reportedUser: { include: { profile: true } },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    return NextResponse.json({ reports });
+  } catch (error) {
+    console.error("Failed to fetch abuse reports:", error);
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+  }
+}
+
 export async function POST(req: Request) {
   try {
     const sessionUser = await getSessionUserFromRequest(req);
@@ -44,5 +69,33 @@ export async function POST(req: Request) {
   } catch {
     console.error("Abuse report submission failed (telemetry redacted)");
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+  }
+}
+
+export async function PATCH(req: Request) {
+  try {
+    const sessionUser = await getSessionUserFromRequest(req);
+    if (!sessionUser || !["ADMIN", "LEVEL_LEADER"].includes(sessionUser.role)) {
+      return NextResponse.json({ error: "Safeguarding access required." }, { status: 403 });
+    }
+
+    const body = await req.json();
+    const parsed = UpdateReportSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: "Invalid report update." }, { status: 400 });
+    }
+
+    const updated = await db.abuseReport.update({
+      where: { id: parsed.data.id },
+      data: {
+        status: parsed.data.status,
+        resolutionNotes: parsed.data.resolutionNotes ?? null,
+      },
+    });
+
+    return NextResponse.json({ report: updated });
+  } catch (error) {
+    console.error("Failed to update abuse report:", error);
+    return NextResponse.json({ error: "Could not update report." }, { status: 500 });
   }
 }

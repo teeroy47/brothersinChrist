@@ -35,13 +35,16 @@ function base64UrlDecode(str: string): string {
   return Buffer.from(base64, "base64").toString("utf8");
 }
 
-export function createSessionToken(user: Omit<SessionUser, "exp" | "iat">): string {
+export function createSessionToken(
+  user: Omit<SessionUser, "exp" | "iat">,
+  ttlSeconds = 7 * 24 * 60 * 60
+): string {
   const header = { alg: "HS256", typ: "JWT" };
   const now = Math.floor(Date.now() / 1000);
   const payload: SessionUser = {
     ...user,
     iat: now,
-    exp: now + 7 * 24 * 60 * 60, // 7 days
+    exp: now + ttlSeconds,
   };
 
   const encodedHeader = base64UrlEncode(JSON.stringify(header));
@@ -123,14 +126,20 @@ export async function getSessionUserFromRequest(req: Request): Promise<SessionUs
   return verifySessionToken(token);
 }
 
-export function setSessionCookie(res: NextResponse, user: Omit<SessionUser, "exp" | "iat">): void {
-  const token = createSessionToken(user);
+export function setSessionCookie(
+  res: NextResponse,
+  user: Omit<SessionUser, "exp" | "iat">,
+  sessionDays = 7
+): void {
+  const safeDays = Math.max(1, Math.min(90, Number(sessionDays) || 7));
+  const ttlSeconds = safeDays * 24 * 60 * 60;
+  const token = createSessionToken(user, ttlSeconds);
   res.cookies.set("bic_session", token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    maxAge: 7 * 24 * 60 * 60,
+    maxAge: ttlSeconds,
   });
 }
 
